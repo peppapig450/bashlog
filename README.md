@@ -68,11 +68,11 @@ logging::log_fatal "Critical error" # Exits with status 1
 
 ## Documentation
 
-- **[Getting Started](https://peppapig450.github.io/bashing-logs/getting-started.html)** - Installation, basic usage, and configuration
-- **[API Reference](https://peppapig450.github.io/bashing-logs/api-reference.html)** - Complete function documentation
-- **[Advanced Features](https://peppapig450.github.io/bashing-logs/advanced-features.html)** - Trap chaining, error diagnostics, technical details
-- **[Examples](https://peppapig450.github.io/bashing-logs/examples.html)** - Real-world usage patterns and best practices
-- **[Contributing](https://peppapig450.github.io/bashing-logs/contributing.html)** - Development guidelines and project standards
+- **[Getting Started](https://peppapig450.github.io/bashing-logs/getting-started)** - Installation, basic usage, and configuration
+- **[API Reference](https://peppapig450.github.io/bashing-logs/api-reference)** - Complete function documentation
+- **[Advanced Features](https://peppapig450.github.io/bashing-logs/advanced-features)** - Trap chaining, error diagnostics, technical details
+- **[Examples](https://peppapig450.github.io/bashing-logs/examples)** - Real-world usage patterns and best practices
+- **[Contributing](https://peppapig450.github.io/bashing-logs/contributing)** - Development guidelines and project standards
 
 ## Use Cases
 
