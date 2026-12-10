@@ -134,29 +134,43 @@ logging::trap_err_handler() {
   logging::log_fatal "Unexpected fatal error in ${BASH_SOURCE[1]} on line ${BASH_LINENO[0]}: ${BASH_COMMAND}"
 }
 
-# logging::add_err_trap
-# Appends logging::trap_err_handler to an existing ERR trap without overwriting it.
-# Uses Perl to safely parse and chain existing trap commands.
-logging::add_err_trap() {
+logging::_append_trap() {
+  local signal="$1"
+  local handler="$2"
   local existing
 
-  # Extract any existing ERR trap command.
-  # This matches lines like: trap -- 'echo something' ERR
-  # We use Perl because quoting rules in shell are cursed and sed can't be trusted.
-  # This extracts the inner single-quoted command safely—even if it contains
-  # spaces, quotes, or other fragile syntax.
-  existing="$(perl -lne '
-        # Match a line that starts with `trap -- '...command...' ERR`
-        if (/^trap -- '\''([^'\'']*)'\'' ERR$/) {
-            print "$1"; # Print just the command portion inside the single quotes
-        }
-    ' <<< "$(trap -p ERR)" || true)"
+  # Extract any existing trap command for the signal `signal`.
+  # `trap -p` outputs strings like: trap -- 'echo something' ERR
+  # We use Perl because quoting rules are cursed and sed can't be trusted.
+  # You can also construct some nasty things inside of traps.
+  # This extracts the inner single-quoted command safely, even if it spans
+  # multiple lines or contains nested quotes, heredocs, or other fragile syntax.
+  #
+  # PERL FLAGS & REGEX!
+  #   -0777        : Slurp the entire input at once so multiline traps match.
+  #   \A ... \z    : Anchor strictly to the start/end of the whole string (not per-line).
+  #   \x27         : Hex ASCII for a single quote ('), avoiding ugly Bash '\'' escaping.
+  #   (.*) with /s : Greedy match across newlines up to the outer closing quote.
+  #   \S+\s*\z     : Matches the trailing signal name (e.g., ERR, EXIT).
+  existing="$(perl -0777 -ne '
+    if (/\Atrap -- \x27(.*)\x27 \S+\s*\z/s) {
+      my $cmd = $1;
+      $cmd =~ s/\x27\\\x27\x27/\x27/g;
+      print $cmd;
+    }
+  ' <<< "$(trap -p -- "${signal}")" || true)"
 
-  if [[ -z ${existing:-} ]]; then
-    trap -- 'logging::trap_err_handler' ERR
+  if [[ -z ${existing} ]]; then
+    trap -- "${handler}" "${signal}"
   else
-    trap -- "$(printf '%s; logging::trap_err_handler' "$existing")" ERR
+    trap -- "$(printf '%s\n%s' "${existing}" "${handler}")" "${signal}"
   fi
+}
+
+# logging::add_err_trap
+# Appends logging::trap_err_handler to an existing ERR trap without overwriting it.
+logging::add_err_trap() {
+  logging::_append_trap ERR 'logging::trap_err_handler'
 }
 
 # logging::cleanup
@@ -168,19 +182,7 @@ logging::cleanup() {
 # logging::add_exit_trap
 # Appends logging::cleanup to the EXIT trap without overwriting it.
 logging::add_exit_trap() {
-  local existing
-
-  existing="$(perl -lne '
-    if (/^trap -- '\''([^'\'']*)'\'' EXIT$/) {
-      print "$1"
-    }
-  ' <<< "$(trap -p EXIT)" || true)"
-
-  if [[ -z ${existing:-} ]]; then
-    trap -- 'logging::cleanup' EXIT
-  else
-    trap -- "$(printf '%s; logging::cleanup' "$existing")" EXIT
-  fi
+  logging::_append_trap EXIT 'logging::cleanup'
 }
 
 # logging::setup_traps
