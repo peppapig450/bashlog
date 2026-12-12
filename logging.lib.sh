@@ -21,8 +21,6 @@
 #
 # This file is intended to be sourced, not executed.
 # ==============================================================================
-# Start with posix compliant shell options
-set -eu
 
 # Bail if we're not being sourced
 (return 0 2> /dev/null) || {
@@ -47,9 +45,6 @@ if [ -z "${BASH_VERSION-}" ]; then
     "${shell}" >&2
   return 1
 fi
-
-# Now that we know we're in Bash, enable Bash only shell options
-set -Eo pipefail
 
 # logging::log LEVEL MESSAGE
 # Logs a message to stderr with UTC timestamp and color-coded level.
@@ -99,6 +94,24 @@ logging::log_fatal() {
   exit 1
 }
 
+# Inspect the shell options set by the sourcing script so we can recommend
+# the shell options we want in case they're not set.
+logging::_check_shell_options() {
+  local opt
+  local -a missing_opts=()
+
+  for opt in errexit nounset errtrace pipefail; do
+    if [[ ! -o ${opt} ]]; then
+      missing_opts+=($opt)
+    fi
+  done
+
+  # > 0 is technically redundant here, kept to be explicit
+  if ((${#missing_opts[@]} > 0)); then
+    logging::log_warn "Recommended Bash options not enabled: ${missing_opts[*]} (consider: set -Eeuo pipefail)"
+  fi
+}
+
 # logging::init SCRIPT_NAME
 # Initializes logging for the current script.
 #
@@ -122,7 +135,7 @@ logging::init() {
     declare -gx LOGGING_SCRIPT_NAME="$(basename "$(realpath "${source_path}")" 2> /dev/null || echo "(unknown)")"
   fi
 
-  # Setup traps
+  logging::_check_shell_options
   logging::setup_traps
 }
 
@@ -139,6 +152,10 @@ logging::trap_err_handler() {
 # Uses Perl to safely parse and chain existing trap commands.
 logging::add_err_trap() {
   local existing
+
+  if [[ ! -o errtrace ]]; then
+    logging::log_warn "errtrace (set -E) is not enabled; ERR trap will not fire inside functions or subshells."
+  fi
 
   # Extract any existing ERR trap command.
   # This matches lines like: trap -- 'echo something' ERR
